@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlayWheel Teacher</title>
+<meta name="claude:search" content="A teacher-only phone page for running a school PE period. Pick the grade and class size, tap once, and it splits roll numbers into four teams with activities and rotating roles, plus a timer and a tally of periods held or missed.">
+<style>
+:root{--bg:#f4f6f1;--card:#fff;--ink:#17221a;--mute:#5d6b61;--go:#146c43}
+@media (prefers-color-scheme:dark){:root{--bg:#10160f;--card:#1b241c;--ink:#eef4ec;--mute:#a7b5aa;--go:#2f9e68}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+h1{font-size:22px;margin:0 0 2px}p{margin:4px 0;color:var(--mute)}
+.row{display:flex;gap:8px;margin:12px 0}
+label{flex:1;font-size:13px;color:var(--mute)}
+select,input,button{width:100%;box-sizing:border-box;font:inherit;min-height:48px;border-radius:10px}
+select,input{background:var(--card);color:var(--ink);border:1px solid var(--mute);padding:0 10px}
+button{border:0;background:var(--go);color:#fff;font-weight:700;margin-top:8px}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--mute)}
+.team{background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0;border-left:10px solid}
+.team b{font-size:17px}
+#clock{font-size:40px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.c{text-align:center}
+[hidden]{display:none!important}
+#home{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#ffd84d;color:#14213d}
+#home svg{width:min(56vw,210px);height:auto}
+#home h1{font:800 48px/1.1 ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;margin:20px 0 8px}
+#home p{color:#14213d;font-size:19px;font-weight:600;margin:0 0 32px}
+#go{max-width:280px;min-height:60px;font-size:21px;border-radius:30px;background:#14213d}
+button:focus-visible{outline:3px solid #2f6fd0;outline-offset:3px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.stats div{border-radius:12px;padding:10px;text-align:center;color:#fff;background:#146c43}
+.stats div.m{background:#b83a3a}
+.stats div.t{grid-column:1/-1;background:#2457a8}
+.stats b{display:block;font-size:30px}
+#why{list-style:none;padding:0;margin:4px 0 12px}
+#why li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--mute)}
+</style>
+</head>
+<body>
+<section id="home">
+<svg viewBox="0 0 120 120" role="img" aria-label="PlayWheel logo">
+<circle cx="60" cy="60" r="58" fill="#fff"/>
+<path fill="#d64545" d="M60 60V8A52 52 0 0 1 112 60Z"/>
+<path fill="#2f6fd0" d="M60 60H112A52 52 0 0 1 60 112Z"/>
+<path fill="#2e9455" d="M60 60V112A52 52 0 0 1 8 60Z"/>
+<path fill="#f28c28" d="M60 60H8A52 52 0 0 1 60 8Z"/>
+<circle cx="60" cy="60" r="24" fill="#fff"/>
+<path fill="#14213d" d="M52 47L75 60L52 73Z"/>
+</svg>
+<h1>PlayWheel</h1>
+<p>Making Every PE Period Count.</p>
+<button id="go">Start</button>
+</section>
+<main id="app" hidden>
+<button id="back" class="alt">Back to home</button>
+<h1>PlayWheel</h1>
+<p>Only the teacher needs a phone. One tap sorts the whole class.</p>
+<button id="jgo" class="alt">Girls' access and student voice</button>
+<div class="row">
+<label>Grade<select id="g"></select></label>
+<label>Section<select id="s"><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+<label>Students<input id="n" type="number" inputmode="numeric" min="4" max="60" value="45"></label>
+</div>
+<button id="start">Start PE period</button>
+<h2 style="font-size:18px;margin:16px 0 0">Period missed? Choose why</h2>
+<button class="alt" data-why="h">Government holiday</button>
+<button class="alt" data-why="a">PE teacher absent</button>
+<button class="alt" data-why="f">Another faculty took the class</button>
+<p id="err" class="c" role="alert" style="color:#c0392b;font-weight:600"></p>
+<p id="tally" class="c" role="status"></p>
+<div id="last" class="team" style="border-color:var(--mute)" hidden></div>
+<section aria-labelledby="hh"><h2 id="hh" style="font-size:18px;margin:14px 0 4px">History: recent periods, all classes</h2>
+<ol id="hist" style="padding-left:20px;margin:0"></ol><p id="hnone">No periods recorded yet on this phone.</p></section>
+<section id="plan" hidden>
+<p id="head" class="c"></p>
+<div id="teams"></div>
+<p id="fair" class="c"></p>
+<div id="phase" class="c">Warm-up</div>
+<div id="clock">5:00</div>
+<button id="timer">Start 30-minute timer</button>
+<button id="done" class="alt">Finish and save period</button>
+</section>
+<section id="jr" aria-labelledby="jh"><h2 id="jh" style="font-size:18px">Progress view: two journeys</h2>
+<p><b>SIMULATED example data.</b> A progress check is not proof of impact. No names or health details.</p>
+<article class="team" style="border-color:#6b4fa0" aria-labelledby="eh"><h3 id="eh">1. Girls' access to ground and equipment (simulated)</h3>
+<p><b>Problem:</b> girls had 8 of 30 ground minutes and 3 of 10 equipment items.</p>
+<p><b>School action:</b> <span id="ea"></span></p>
+<label>Choose action<select id="es"><option value="">Select</option><option>Half the ground and half the equipment reserved for girls</option><option>Girls and boys take first turn on alternate periods</option></select></label>
+<p><b>Later check:</b> <span id="ec" role="status"></span></p>
+<div class="row"><label>Girls' minutes (of 30)<input id="em" type="number" inputmode="numeric" min="0" max="30"></label><label>Girls' items (of 10)<input id="ei" type="number" inputmode="numeric" min="0" max="10"></label></div>
+<button id="eb">Save later check</button><p id="ee" role="alert" style="font-weight:600"></p></article>
+<article class="team" style="border-color:#0f7c86" aria-labelledby="vh"><h3 id="vh">2. Anonymous student voice (simulated)</h3>
+<p><b>Problem:</b> <span id="vp"></span></p>
+<p><b>School action:</b> <span id="va"></span></p>
+<label>Choose action<select id="vs"><option value="">Select</option><option>Mark a separate practice space for small groups</option><option>Set and remind a no-teasing rule; teacher watches teams</option><option>Share equipment by a turn list</option></select></label>
+<p><b>Later check:</b> <span id="vc" role="status"></span></p>
+<p>Student: what makes PE hard? Pick one. No name is saved. If you feel unsafe, tell a trusted adult now.</p>
+<div id="vb"></div><p id="vm" role="status"></p></article>
+<button id="jx" class="alt">Reset simulated journeys</button></section>
+<section aria-labelledby="dh"><h2 id="dh" style="font-size:18px">PE dashboard: all classes</h2>
+<div class="stats">
+<div class="t">Total PE periods<b id="tot"></b></div>
+<div>Classes held<b id="th"></b><span id="ph"></span></div>
+<div class="m">Classes missed<b id="tm"></b><span id="pm"></span></div>
+</div>
+<h3 style="font-size:16px;margin:12px 0 0">Why periods were missed</h3>
+<ul id="why"></ul>
+<button id="sample" class="alt">Load sample records (test only)</button>
+<table id="dash" style="width:100%;border-collapse:collapse;margin-top:8px"><caption style="text-align:left;color:var(--mute);font-size:13px">Classes with the most lost PE periods come first.</caption><thead><tr><th scope="col" align="left">Class</th><th scope="col">Held</th><th scope="col">Missed</th><th scope="col" align="left">Action</th></tr></thead><tbody></tbody></table>
+<p id="empty">No records yet. Save or miss a period to see it here.</p></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+for(let i=1;i<=10;i++)$('g').add(new Option(i,i));
+const acts=[
+['Run',['Animal walks','Shuttle relay','Cone dodge race','Interval running','Timed laps and circuit']],
+['Throw and catch',['Roll and catch a soft ball','Bean-bag target throw','Passing in pairs','Passing with a moving partner','Sport-specific passing']],
+['Balance and yoga',['Stand like a tree','Simple yoga poses','Balance walk and yoga flow','Yoga sequence and plank','Student-led yoga and core']],
+['Team game',['Chain tag','Kho-kho basics','Lagori or kho-kho mini game','Kabaddi or kho-kho match','Volleyball, football or kabaddi']]];
+const bands=['Grades 1-2 (easy)','Grades 3-4','Grades 5-6 (medium)','Grades 7-8','Grades 9-10 (full games)'];
+const teams=[['Red','#d64545'],['Blue','#2f6fd0'],['Green','#2e9455'],['Yellow','#d9a400']];
+let db={};try{db=JSON.parse(localStorage.getItem('pw'))||{}}catch(e){}
+const key=()=>$('g').value+$('s').value;
+const rec=()=>db[key()]||(db[key()]={held:0,missed:0});
+const save=()=>{try{localStorage.setItem('pw',JSON.stringify(db))}catch(e){}};
+const why={h:'Government holiday',a:'PE teacher absent',f:'Another faculty took the class'};
+function sum(){let H=0,M=0,h=0,a=0;for(const r of Object.values(db)){H+=r.held;M+=r.missed;h+=r.h||0;a+=r.a||0}
+ const T=H+M,p=T?Math.round(H/T*100):0;
+ $('tot').textContent=T;$('th').textContent=H;$('tm').textContent=M;
+ $('ph').textContent=p+'% held';$('pm').textContent=(T?100-p:0)+'% missed';
+ $('why').innerHTML=[['h',h],['a',a],['f',M-h-a]].map(([k,v])=>`<li><span>${why[k]}</span><b>${v}</b></li>`).join('')}
+function dash(){sum();const rows=Object.entries(db).filter(([,r])=>r.held+r.missed).sort((a,b)=>b[1].missed/(b[1].held+b[1].missed||1)-a[1].missed/(a[1].held+a[1].missed||1));
+ $('empty').hidden=rows.length>0;
+ document.querySelector('#dash tbody').innerHTML=rows.map(([k,r])=>{const t=r.held+r.missed,a=r.missed*2>t?'Gap: over half lost. Ask the principal for a make-up period this week.':r.missed?'Add 1 make-up period.':'On track.';
+ return `<tr style="border-top:1px solid var(--mute)"><th scope="row" align="left">${k}</th><td align="center">${r.held}</td><td align="center">${r.missed}</td><td>${a}</td></tr>`}).join('')}
+function hist(){const all=[];for(const[k,r]of Object.entries(db))(r.log||[]).forEach(x=>all.push({k,...x}));
+ all.sort((a,b)=>b.t-a.t);$('hnone').hidden=all.length>0;
+ $('hist').innerHTML=all.slice(0,15).map(x=>{const d=new Date(x.t),w=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+ return `<li style="margin:6px 0"><b>${w}</b><br>Class ${x.k}: ${x.m?'missed, '+(why[x.m]||why.f):'PE held'}${x.g?'<br><small>'+x.g.map(y=>y.replace(/&/g,'&amp;').replace(/</g,'&lt;')).join('; ')+'</small>':''}</li>`}).join('')}
+function last(){const r=rec(),e=$('last');e.hidden=!r.last;if(r.last)e.innerHTML='<b>Last period ('+r.last.d+')</b><br>'+r.last.t.map(x=>x.replace(/</g,'&lt;')).join('<br>')}
+function tally(){dash();last();hist();const r=rec();$('tally').textContent=`Class ${key()}: ${r.held} held, ${r.missed} missed`}
+let tick=null,cur=[];
+function reset(){clearInterval(tick);tick=null;$('clock').textContent='5:00';$('phase').textContent='Warm-up';$('timer').textContent='Start 30-minute timer'}
+function change(){$('plan').hidden=true;reset();tally()}
+['g','s','n'].forEach(i=>$(i).addEventListener('change',change));
+$('start').onclick=()=>{
+ $('err').textContent='';const n=Math.floor(+$('n').value);
+ if(!(n>=4&&n<=60)){$('err').textContent='Enter a number of students from 4 to 60.';$('n').focus();return}
+ const g=+$('g').value,band=Math.floor((g-1)/2),p=rec().held;
+ $('teams').innerHTML='';cur=[];let start=1,max=0;
+ teams.forEach(([name,col],t)=>{
+  const size=Math.floor(n/4)+(t<n%4?1:0),end=start+size-1;max=Math.max(max,size);
+  const who=k=>start+(p*4+k)%size;
+  const a=acts[(t+p)%4];cur.push(name+': '+a[0]+' - '+a[1][band]);
+  const d=document.createElement('div');d.className='team';d.style.borderColor=col;
+  d.innerHTML=`<b>${name}: roll ${start}–${end}</b><br>${a[0]}: ${a[1][band]}<p>${g<3?`Teacher leads. Helpers: roll ${[...new Set([0,1,2,3].map(who))].join(', ')}`:`Leader ${who(0)} · Equipment ${who(1)} · Time ${who(2)} · Buddy ${who(3)}`}</p>`;
+  $('teams').append(d);start=end+1;
+ });
+ $('head').textContent=`Class ${key()}, period ${p+1}. ${bands[band]}: read out the four teams.`;
+ $('fair').textContent=`Every student gets a role within ${Math.ceil(max/4)} periods, and every team tries all 4 activities within 4.`;
+ reset();$('plan').hidden=false;$('plan').scrollIntoView({behavior:'smooth'});
+};
+$('timer').onclick=()=>{
+ if(tick){reset();return}
+ const t0=Date.now();$('timer').textContent='Reset timer';
+ tick=setInterval(()=>{
+  const e=Math.floor((Date.now()-t0)/1000);
+  const [name,end]=e<300?['Warm-up',300]:e<1500?['Stations',1500]:['Cool-down',1800];
+  const left=Math.max(0,end-e);
+  $('phase').textContent=e>=1800?'Period over':name;
+  $('clock').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+  if(e>=1800){clearInterval(tick)}
+ },250);
+};
+$('done').onclick=()=>{rec().last={d:new Date().toLocaleString(),t:cur};(rec().log=rec().log||[]).push({t:Date.now(),g:cur});rec().held++;save();change();scrollTo(0,0)};
+document.querySelectorAll('[data-why]').forEach(b=>b.onclick=()=>{const w=b.dataset.why;if(!twice(b))return;const r=rec();(r.log=r.log||[]).push({t:Date.now(),m:w});r.missed++;if(w!=='f')r[w]=(r[w]||0)+1;save();change()});
+function twice(b){if(b.dataset.label){b.textContent=b.dataset.label;delete b.dataset.label;return true}const l=b.textContent;b.dataset.label=l;b.textContent='Tap again to confirm';setTimeout(()=>{if(b.dataset.label){b.textContent=l;delete b.dataset.label}},3000);return false}
+$('go').onclick=()=>{$('home').hidden=true;$('app').hidden=false;scrollTo(0,0);$('g').focus()};
+$('back').onclick=()=>{$('app').hidden=true;$('home').hidden=false;scrollTo(0,0);$('go').focus()};
+$('sample').onclick=()=>{if(Object.keys(db).length&&!twice($('sample')))return;db={'3A':{held:4,missed:0},'6B':{held:1,missed:3,h:1,a:1},'9C':{held:2,missed:1,a:1}};save();tally()};
+tally();
+const themes=['Not enough space','Teased or shy','Not enough equipment'];
+const seed=()=>({ea:'',ec:null,va:'',before:[5,3,1],after:[0,0,0]});
+let J;try{J=JSON.parse(localStorage.getItem('pwj'))}catch(e){}J=J||seed();
+const jsave=()=>{try{localStorage.setItem('pwj',JSON.stringify(J))}catch(e){}};
+const shown=a=>themes.map((t,i)=>`${t}: ${a[i]<3?'fewer than 3':a[i]}`).join('; ');
+function jr(){$('ea').textContent=J.ea||'No action yet.';$('es').value=J.ea;
+ $('ec').textContent=J.ec?`Minutes 8 → ${J.ec[0]}, items 3 → ${J.ec[1]} (before → later).`:'Not checked yet.';
+ $('vp').textContent='first round of themes: '+shown(J.before)+'.';$('va').textContent=J.va||'No action yet.';$('vs').value=J.va;
+ const n=J.after.reduce((a,b)=>a+b,0);
+ $('vc').textContent=!J.va?'Not checked yet. Choose an action first.':n<5?`Not checked yet. ${n} of 5 answers collected.`:'Before → later. '+themes.map((t,i)=>`${t}: ${J.before[i]<3?'fewer than 3':J.before[i]} → ${J.after[i]<3?'fewer than 3':J.after[i]}`).join('; ')+'.'}
+themes.forEach((t,i)=>{const b=document.createElement('button');b.className='alt';b.textContent=t;b.onclick=()=>{(J.va?J.after:J.before)[i]++;jsave();jr();$('vm').textContent='Thank you. Give the phone back to your teacher.'};$('vb').append(b)});
+$('es').onchange=()=>{J.ea=$('es').value;J.ec=null;jsave();jr()};
+$('vs').onchange=()=>{J.va=$('vs').value;J.after=[0,0,0];$('vm').textContent='';jsave();jr()};
+$('eb').onclick=()=>{const m=$('em').value,i=$('ei').value;
+ const bad=!J.ea?'Choose a school action first.':!(m!==''&&i!==''&&+m>=0&&+m<=30&&+i>=0&&+i<=10&&Number.isInteger(+m)&&Number.isInteger(+i))?'Enter minutes from 0 to 30 and items from 0 to 10.':'';
+ $('ee').textContent=bad;if(bad)return;J.ec=[+m,+i];jsave();jr()};
+$('jx').onclick=()=>{if(!twice($('jx')))return;J=seed();['em','ei'].forEach(x=>$(x).value='');$('ee').textContent=$('vm').textContent='';jsave();jr()};
+$('jgo').onclick=()=>{$('jr').scrollIntoView();$('es').focus()};
+jr();
+</script>
+</body>
+</html>
